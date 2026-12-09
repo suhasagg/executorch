@@ -150,5 +150,6 @@ def save_pte_program(
         prog.write_tensor_data_to_file(outdir=output_dir)
     except Exception as e:
         logging.error(f"Error while saving to {filename}: {e}")
+        raise
 
     return filename

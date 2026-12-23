@@ -12,7 +12,12 @@ from typing import Any, Dict, Optional, Tuple, Union
 import executorch.exir as exir
 
 import torch
-from executorch.exir import EdgeProgramManager, ExecutorchProgramManager, to_edge
+from executorch.exir import (
+    EdgeProgramManager,
+    ExecutorchProgram,
+    ExecutorchProgramManager,
+    to_edge,
+)
 from executorch.exir.tracer import Value
 from torch.export import export, ExportedProgram
 
@@ -115,7 +120,7 @@ def export_to_exec_prog(
 ) -> ExecutorchProgramManager:
     m = model.eval()
     # pre-autograd export. eventually this will become torch.export
-    m = export(m, example_inputs, strict=True).module()
+    m = export(m, example_inputs, example_kwarg_inputs, strict=True).module()
 
     core_aten_ep = _to_core_aten(
         m,
@@ -134,21 +139,21 @@ def export_to_exec_prog(
 
 
 def save_pte_program(
-    prog: ExecutorchProgramManager, model_name: str, output_dir: str = ""
+    prog: Union[ExecutorchProgramManager, ExecutorchProgram],
+    model_name: str,
+    output_dir: str = "",
 ) -> str:
     if model_name.endswith(".pte"):
         filename = model_name
     else:
         filename = os.path.join(output_dir, f"{model_name}.pte")
 
-    try:
-        # Write program to file.
+    if isinstance(prog, ExecutorchProgramManager):
+        prog.save(filename)
+    else:  # The deprecated ExecutorchProgram has no save.
         with open(filename, "wb") as file:
             prog.write_to_file(file)
-            logging.info(f"Saved exported program to {filename}")
-        # Write data to file/s.
-        prog.write_tensor_data_to_file(outdir=output_dir)
-    except Exception as e:
-        logging.error(f"Error while saving to {filename}: {e}")
+        logging.info(f"Saved exported program to {filename}")
+    prog.write_tensor_data_to_file(outdir=output_dir)
 
     return filename
